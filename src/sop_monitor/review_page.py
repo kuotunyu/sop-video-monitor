@@ -82,6 +82,7 @@ PAGE = r"""<!doctype html>
 </main>
 <script>
 let items = [], shown = [], current = null;
+let saving = false, selection = 0;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = (s) => s == null ? "—" : `${Math.floor(s/60)}:${(s%60).toFixed(1).padStart(4,"0")}`;
@@ -116,6 +117,7 @@ function renderList() {
   }
 }
 function select(i) {
+  selection++;
   current = i; $("empty").hidden = true; $("detail").hidden = false;
   $("title").textContent = `${i.kind}: ${i.step_description}`;
   const ev = i.evidence, facts = [
@@ -146,11 +148,26 @@ function replay() {
   }
 }
 async function decide(d) {
-  if (!current) return;
-  const r = await fetch("/api/decisions", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id: current.id, decision: d, note: $("note").value }) });
-  const data = await r.json(); if (!r.ok) { alert(data.error); return; }
-  current.decision = data.decision; renderSummary(data.summary); step(1);
+  if (!current || saving) return;
+  const item = current, revision = selection, note = $("note").value;
+  const buttons = document.querySelectorAll("button[data-d]");
+  saving = true;
+  buttons.forEach(b => b.disabled = true);
+  try {
+    const r = await fetch("/api/decisions", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: item.id, decision: d, note }) });
+    const data = await r.json();
+    if (!r.ok) { alert(data.error); return; }
+    item.decision = data.decision;
+    renderSummary(data.summary);
+    if (selection === revision && $("note").value === note) step(1);
+    else renderList();
+  } catch {
+    alert("Could not confirm the decision. Check the saved status before retrying.");
+  } finally {
+    saving = false;
+    buttons.forEach(b => b.disabled = false);
+  }
 }
 function step(delta) {
   const idx = shown.findIndex(i => current && i.id === current.id);
