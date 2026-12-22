@@ -101,7 +101,8 @@ all official train subjects.
 ## Known failure modes
 
 - The causal recogniser's most frequent error on every run is a real step predicted as a pause
-  (`null`), including the annotated `wrong` steps; it never predicts `wrong`.
+  (`null`), including the annotated `wrong` steps; it almost never predicts `wrong`
+  (on the test subjects, two segments in one of the nine runs, both false).
 - Predicted step sequences are fragmented and miss steps, so SOP checks on them flag every
   recording; smoothing does not recover missed steps (`reports/havid_dev_v6_sop_smoothed`).
 - Causality costs ≈ 12–13 F1@10 points against the offline twin; seed noise is 0.3–2.7 points, so
