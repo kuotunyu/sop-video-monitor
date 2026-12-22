@@ -213,5 +213,5 @@ are records of one machine and are not recomputed.
 | tier | meaning | here |
 |---|---|---|
 | engineering smoke | proves a code path runs; numbers meaningless | none committed (unit tests cover this) |
-| **development result** | real data and outputs, evaluated on val, which also drove model selection | all directories above |
-| formal research result | one-shot evaluation on a frozen test split (`splits/industreal/`, `splits/ha-vid/`) after the protocol is fixed | none yet — needs an explicit decision |
+| **development result** | real data and outputs, evaluated on val, which also drove model selection | every directory above except `havid_test_v1_*` |
+| formal research result | one-shot evaluation on a frozen test split (`splits/industreal/`, `splits/ha-vid/`) after the protocol is fixed | `havid_test_v1.md` and `havid_test_v1_*` (HA-ViD, evaluated once on 2026-09-14); the IndustReal test split has not been evaluated |
