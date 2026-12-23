@@ -63,7 +63,9 @@ SOP checks on test: on ground-truth sequences 100 % recall of synthetic violatio
 (order), 4 / 41 (omission) and 23 / 41 (duration) clean recordings flagged; on predicted sequences
 every recording is flagged at every delay (order false alarms 78 % at L = 0, 50 % at L = 45).
 Native `wrong`: 0 of 16 detected. Online replay at the pre-registered confirmation length (8
-frames): 9.7–11.7 alarms per recording on predicted streams, first alarm after a median of 20–26 s.
+frames): 9.7–11.7 alarms per recording on predicted streams, first alarm after a median of 20–26 s. A counting
+defect found later adds some `too_long` alarms and affected the choice of 8 frames; see
+[`docs/online_monitor.md`](docs/online_monitor.md#3-when-each-deviation-is-knowable).
 
 ## Evaluation (development tier, val)
 

@@ -96,6 +96,10 @@ are adjacent same-label segments, as on val) and on 41 / 41 recordings of every 
 | causal L\* = 90 | 7 / 7 · 34 / 34 | 9.7 ± 0.5 | 25.6 ± 2.1 |
 | causal L = 45 (amendment) | 7 / 7 · 34 / 34 | 9.7 ± 0.2 | 20.4 ± 2.3 |
 
+These figures include some extra `too_long` alarms from a counting defect found on 2026-12-23. The
+corrected values and the effect on the choice of m\* are in
+[`docs/online_monitor.md`](../docs/online_monitor.md#3-when-each-deviation-is-knowable).
+
 ## 4. Reading
 
 - **The development picture survives the held-out subjects.** Test F1@10 is 0.7–3.6 points below val
