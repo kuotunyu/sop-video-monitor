@@ -9,7 +9,8 @@ when each kind of deviation can fire. The frame-by-frame replay of a real record
 ## 1. Per hand: the run-length segmenter
 
 A label has to last `min_frames` frames before it counts. Shorter blips are absorbed into the label
-that was confirmed before them, which is the online form of `smooth_segments`.
+that was confirmed before them, which is the online form of `smooth_segments`. The first frame of a
+recording is the exception: its label is confirmed at once, so a wrong first frame counts as a step.
 
 ```mermaid
 stateDiagram-v2
@@ -66,3 +67,19 @@ With `min_frames = 1` the set of findings on a finished recording equals `check_
 one documented exception: two adjacent segments with the same label are one step online, because a
 frame stream cannot separate them (149 of 5,871 annotation boundaries; a recogniser's output never
 contains them).
+
+### Known defect: extra `too_long` alarms when `min_frames > 1` (found 2026-12-23)
+
+While a new label waits for confirmation, its frames still count towards the previous step. A step
+that ends just inside its upper bound can therefore raise `too_long` during the confirmation window,
+and the alarm is not withdrawn when the step is closed with its earlier end frame. `min_frames = 1`
+is not affected. The code and the published reports are left as they were run. A replay of the
+committed predictions with only this counting corrected gives:
+
+- Test at m = 8: ground truth raises 2.1 instead of 2.3 alarms per recording and flags 21 instead of
+  23 of the 34 recordings without `w`; L = 45 raises 9.6 instead of 9.7; L = 90 stays at 9.7. Every
+  predicted recording is still flagged.
+- Dev, at the pre-registered selection of m\*: ground truth at m = 15 flags 8 instead of 11
+  recordings, which is within the limit of 10. The rule would then have chosen m\* = 15 instead of 8.
+  The test split was never replayed at m = 15, and it is not re-selected now that the test results
+  are known.
