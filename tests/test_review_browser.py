@@ -46,7 +46,7 @@ def test_late_response_keeps_next_review_and_note(tmp_path: Path) -> None:
             pending = []
 
             def hold(route):
-                pending.append((route, route.fetch()))
+                pending.append(route)
 
             page.route("**/api/decisions", hold)
             page.goto(f"http://127.0.0.1:{server.server_port}")
@@ -59,14 +59,46 @@ def test_late_response_keeps_next_review_and_note(tmp_path: Path) -> None:
             page.keyboard.press("r")
             page.fill("#note", "draft B")
             assert page.is_disabled("[data-d=accept]")
-            ((route, response),) = pending
-            route.fulfill(response=response)
+            (route,) = pending
+            route.fulfill(response=route.fetch())
             cards.first.locator(".badge.accept").wait_for()
             assert cards.nth(1).locator(".badge").count() == 0
             assert page.inner_text("#title") == "order: B"
             assert page.input_value("#note") == "draft B"
             assert page.is_enabled("[data-d=accept]")
             assert [row["id"] for row in read_jsonl(decisions)] == ["A"]
+            cards.first.click()
+            assert page.input_value("#note") == "note A"
+            cards.nth(1).click()
+            assert page.input_value("#note") == "draft B"
+            page.unroute("**/api/decisions", hold)
+            accept = page.locator("[data-d=accept]")
+            accept.focus()
+            for key in ("Enter", " "):
+                assert accept.evaluate(
+                    """(button, key) => !button.dispatchEvent(
+                    new KeyboardEvent("keydown", {key, repeat:true, bubbles:true, cancelable:true})
+                )""",
+                    key,
+                )
+            accept.dispatch_event("click", {"detail": 2})
+            assert accept.is_enabled()
+            page.locator("#title").click()
+            for flags in (
+                {"repeat": True},
+                {"ctrlKey": True},
+                {"metaKey": True},
+                {"altKey": True},
+                {"isComposing": True},
+            ):
+                page.dispatch_event("body", "keydown", {"key": "a", **flags})
+                assert page.is_enabled("[data-d=accept]")
+            with page.expect_response("**/api/decisions"):
+                page.keyboard.press("r")
+            cards.nth(1).locator(".badge.reject").wait_for()
+            page.dispatch_event("body", "keydown", {"key": "r", "repeat": True})
+            assert page.is_enabled("[data-d=reject]")
+            assert [row["id"] for row in read_jsonl(decisions)] == ["A", "B"]
             browser.close()
     finally:
         server.shutdown()

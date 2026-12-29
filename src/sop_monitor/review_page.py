@@ -74,7 +74,7 @@ PAGE = r"""<!doctype html>
       </div>
       <h2 id="title"></h2>
       <dl id="facts"></dl>
-      <label for="note">Note (optional)</label>
+      <label for="note">Note (optional, up to 2000 characters)</label>
       <textarea id="note"></textarea>
       <p class="disclaimer">Accepting records that a human confirmed the deviation in the video. Neither the queue nor the decision is a safety or compliance guarantee.</p>
     </div>
@@ -116,6 +116,10 @@ function renderList() {
     list.appendChild(div);
   }
 }
+const drafts = new Map();
+$("note").oninput = () => {
+  if (current) drafts.set(current.id, $("note").value);
+};
 function select(i) {
   selection++;
   current = i; $("empty").hidden = true; $("detail").hidden = false;
@@ -128,7 +132,7 @@ function select(i) {
   if (ev.missing_predecessors) facts.push(["missing before it", ev.missing_predecessors.map(m => m.description).join("; ")]);
   if (ev.window_s) facts.push(["duration", `${ev.duration_s} s (${ev.kind}); window ${ev.window_s[0]}–${ev.window_s[1]} s`]);
   $("facts").innerHTML = facts.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join("");
-  $("note").value = i.decision ? i.decision.note : "";
+  $("note").value = drafts.get(i.id) ?? i.decision?.note ?? "";
   const box = $("videos"); box.innerHTML = "";
   for (const [view, vid] of Object.entries(i.videos)) {
     const fig = document.createElement("figure");
@@ -150,6 +154,7 @@ function replay() {
 async function decide(d) {
   if (!current || saving) return;
   const item = current, revision = selection, note = $("note").value;
+  if (Array.from(note).length > 2000) { alert("Note exceeds 2000 characters."); return; }
   const buttons = document.querySelectorAll("button[data-d]");
   saving = true;
   buttons.forEach(b => b.disabled = true);
@@ -159,6 +164,7 @@ async function decide(d) {
     const data = await r.json();
     if (!r.ok) { alert(data.error); return; }
     item.decision = data.decision;
+    if (drafts.get(item.id) === note) drafts.delete(item.id);
     renderSummary(data.summary);
     if (selection === revision && $("note").value === note) step(1);
     else renderList();
@@ -174,10 +180,14 @@ function step(delta) {
   const next = shown[Math.min(shown.length - 1, Math.max(0, idx + delta))];
   if (next) select(next); else renderList();
 }
-document.querySelectorAll("button[data-d]").forEach(b => b.onclick = () => decide(b.dataset.d));
+document.querySelectorAll("button[data-d]").forEach(b => b.onclick = e => { if (e.detail <= 1) decide(b.dataset.d); });
 $("replay").onclick = replay;
 ["fKind", "fStatus", "fRec"].forEach(id => $(id).onchange = renderList);
 document.addEventListener("keydown", (e) => {
+  if (e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) {
+    if (e.target.matches?.("button[data-d]") && (e.key === "Enter" || e.key === " ")) e.preventDefault();
+    return;
+  }
   if (e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT") return;
   if (e.key === "a") decide("accept"); else if (e.key === "r") decide("reject"); else if (e.key === "s") decide("skip");
   else if (e.key === "j") step(1); else if (e.key === "k") step(-1);
