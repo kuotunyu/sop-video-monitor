@@ -290,3 +290,30 @@ def test_post_decisions_rejects_non_object_json_and_keeps_persisting(tmp_path: P
     ]
     assert records[0]["note"] == "ok" and records[1]["reviewer"] == "r1"
     assert sorted(store.latest()) == ["item0001", "item0002"]
+
+
+@pytest.mark.parametrize("separator", ["\u2028", "\u2029", "\u0085", "\n"])
+def test_notes_round_trip_without_splitting_json(tmp_path: Path, separator: str) -> None:
+    store = DecisionStore(tmp_path / "d.jsonl", ["a", "b"])
+    store.record("a", "accept", f"one{separator}two")
+    store.record("b", "reject")
+    assert store.latest()["a"]["note"] == f"one{separator}two"
+    assert len(store.latest()) == 2
+
+
+def test_long_note_is_not_silently_truncated(tmp_path: Path) -> None:
+    store = DecisionStore(tmp_path / "d.jsonl", ["a"])
+    store.record("a", "accept", "x" * 2000)
+    with pytest.raises(ValueError, match="2000"):
+        store.record("a", "reject", "x" * 2001)
+    assert store.latest()["a"]["decision"] == "accept"
+
+
+def test_review_rejects_duplicate_ids_and_unreadable_history(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="duplicate"):
+        DecisionStore(tmp_path / "d.jsonl", ["a", "a"])
+    path = tmp_path / "d.jsonl"
+    path.write_text('{"broken":', encoding="utf-8")
+    with pytest.raises(ValueError, match="line 1"):
+        DecisionStore(path, ["a"])
+    assert path.read_text(encoding="utf-8") == '{"broken":'

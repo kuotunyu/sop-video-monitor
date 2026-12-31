@@ -271,9 +271,18 @@ def write_queue(path: Path, items: Sequence[QueueItem]) -> None:
 def read_jsonl(path: Path) -> list[dict[str, object]]:
     if not path.is_file():
         return []
-    return [
-        json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()
-    ]
+    rows = []
+    for number, line in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"invalid JSONL at line {number}") from exc
+        if not isinstance(row, dict):
+            raise ValueError(f"expected JSON object at line {number}")
+        rows.append(row)
+    return rows
 
 
 class DecisionStore:
@@ -281,18 +290,24 @@ class DecisionStore:
 
     def __init__(self, path: Path, item_ids: Iterable[str]) -> None:
         self.path = path
-        self.item_ids = set(item_ids)
+        ids = list(item_ids)
+        self.item_ids = set(ids)
+        if len(ids) != len(self.item_ids):
+            raise ValueError("duplicate queue item id")
         self._lock = threading.Lock()
+        self.latest()  # Fail before serving a queue with unreadable history.
 
     def record(self, item_id: str, decision: str, note: str = "", reviewer: str = "") -> dict:
         if item_id not in self.item_ids:
             raise KeyError(f"unknown queue item {item_id!r}")
         if decision not in DECISIONS:
             raise ValueError(f"decision must be one of {DECISIONS}")
+        if len(note) > 2000:
+            raise ValueError("Note must be at most 2000 characters")
         entry = {
             "id": item_id,
             "decision": decision,
-            "note": note[:2000],
+            "note": note,
             "reviewer": reviewer[:100],
             "decided_at": datetime.now(UTC).isoformat(timespec="seconds"),
         }
